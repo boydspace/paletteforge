@@ -42,6 +42,5 @@
   link.addEventListener('mouseleave', refresh);
   button.addEventListener('mouseenter', () => { if(color('hover_background')) button.style.backgroundColor = color('hover_background'); if(color('hover_text')) button.style.color = color('hover_text'); });
   button.addEventListener('mouseleave', refresh);
-  document.querySelector('.ysm-delete')?.addEventListener('submit', e => { if (!confirm('Delete this style? Existing layouts using it will lose its appearance.')) e.preventDefault(); });
   refresh();
 })();
