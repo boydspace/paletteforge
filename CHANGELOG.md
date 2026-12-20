@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 — staging preview
+- Editable unique identifiers, with validation and backward-compatible CSS aliases.
+- Delete actions in the saved styles list and editor, with explicit confirmation and optional compatible replacement.
+- Regression coverage for renames, collisions, deletions and preserved selectors.
+
 ## 0.2.0 — staging preview
 - Permanent PaletteForge branding and unique plugin identity.
 - One-time migration from the earlier style registry.

@@ -45,6 +45,41 @@ expect(!str_contains(Plugin::css(['bad<script>'=>$style]),'<script>'),'invalid i
 $bad=$style; $bad['background']='</style><script>bad</script>';
 expect(!str_contains(Plugin::css(['ysm-bad'=>$bad]),'<script>'),'invalid color rejected');
 
+
+// Style management: rename leaves old CSS identifiers working, while only current IDs are offered.
+$original=['ysm-marian-blue'=>$style];
+$raw=$style; $raw['id']='carnival-purple';
+$renamed=Plugin::save_style($original,$raw,'ysm-marian-blue');
+expect(isset($renamed['ysm-carnival-purple'])&&!isset($renamed['ysm-marian-blue']),'identifier renamed');
+expect(str_contains(Plugin::css($renamed),'.uk-card-ysm-marian-blue')&&str_contains(Plugin::css($renamed),'.uk-card-ysm-carnival-purple'),'rename preserves old and new CSS selectors');
+$options[Plugin::OPTION]=$renamed;
+$updated=Plugin::extend_type($panel);
+expect(($updated['fields']['panel_style']['options']['Card Marian Blue']??null)==='card-ysm-carnival-purple','renamed identifier offered in builder');
+expect(!in_array('card-ysm-marian-blue',$updated['fields']['panel_style']['options'],true),'old identifier not offered for new selections');
+$raw['id']='ysm-marian-blue';
+expect(Plugin::save_style($renamed,$raw)===null,'historical identifier cannot be reused by another style');
+$back=Plugin::save_style($renamed,$raw,'ysm-carnival-purple');
+expect(isset($back['ysm-marian-blue'])&&in_array('ysm-carnival-purple',$back['ysm-marian-blue']['aliases'],true),'rename back to own alias');
+$raw['id']='primary';
+expect(Plugin::save_style($renamed,$raw,'ysm-carnival-purple')===null,'native identifier protected');
+$raw['id']='bad<script>';
+expect(Plugin::save_style($renamed,$raw,'ysm-carnival-purple')===null,'invalid identifier rejected');
+$raw['id']='ysm-replacement';
+$withReplacement=Plugin::save_style($renamed,$raw);
+expect(Plugin::save_style($withReplacement,$raw,'ysm-carnival-purple')===null,'duplicate current identifier rejected');
+expect(Plugin::delete_style($withReplacement,'ysm-carnival-purple','')===null,'delete requires explicit choice');
+expect(Plugin::delete_style($withReplacement,'default','__remove__')===null,'native style cannot be deleted');
+expect(Plugin::delete_style($withReplacement,'ysm-carnival-purple','ysm-carnival-purple')===null,'cannot replace with self');
+$partial=$withReplacement; $partial['ysm-replacement']['components']=['card'];
+expect(Plugin::delete_style($partial,'ysm-carnival-purple','ysm-replacement')===null,'replacement must cover all components');
+$withReplacement['ysm-replacement']['background']='#123456';
+$replaced=Plugin::delete_style($withReplacement,'ysm-carnival-purple','ysm-replacement');
+expect(!isset($replaced['ysm-carnival-purple'])&&isset($replaced['ysm-replacement']),'deleted palette removed from registry');
+expect(str_contains(Plugin::css($replaced),'.uk-card-ysm-marian-blue')&&str_contains(Plugin::css($replaced),'.uk-card-ysm-carnival-purple')&&str_contains(Plugin::css($replaced),'background-color:#123456'),'replacement preserves current and historical selectors');
+$deleted=Plugin::delete_style($replaced,'ysm-replacement','__remove__');
+expect($deleted===[]&&Plugin::css($deleted)==='','explicit removal clears palette and aliases');
+$options[Plugin::OPTION]=$original;
+
 $asset=GitHubUpdater::REPOSITORY.'/releases/download/v0.3.0/'.GitHubUpdater::ASSET;
 $release=['tag_name'=>'v0.3.0','draft'=>false,'prerelease'=>false,'assets'=>[['name'=>GitHubUpdater::ASSET,'browser_download_url'=>$asset,'state'=>'uploaded']]];
 expect(GitHubUpdater::parse_release($release)===['version'=>'0.3.0','package'=>$asset],'stable release parsed');
