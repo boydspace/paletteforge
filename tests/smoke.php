@@ -3,7 +3,7 @@
 define('ABSPATH', __DIR__);
 define('HOUR_IN_SECONDS',3600);
 define('MINUTE_IN_SECONDS',60);
-$options=[]; $cache=[]; $response=[];
+$options=[]; $cache=[]; $response=[]; $allowed=true; $calls=[];
 function add_action(...$args) {}
 function add_filter(...$args) {}
 function register_activation_hook(...$args) {}
@@ -14,8 +14,15 @@ function sanitize_hex_color($v) {return preg_match('/^#(?:[a-f0-9]{3}|[a-f0-9]{6
 function sanitize_text_field($v) {return is_string($v)?trim(strip_tags($v)):'';}
 function get_site_transient($key) {return $GLOBALS['cache'][$key]??false;}
 function set_site_transient($key,$v,$ttl) {$GLOBALS['cache'][$key]=$v;}
-function wp_safe_remote_get($url,$args) {return $GLOBALS['response'];}
-function is_wp_error($v) {return false;}
+function wp_remote_get($url,$args) {$GLOBALS['calls'][]=$url;return $GLOBALS['response'][$url]??['code'=>403,'body'=>'rate limited'];}
+function delete_site_transient($key) {unset($GLOBALS['cache'][$key]);}
+function current_user_can($cap) {return $GLOBALS['allowed'] && $cap==='update_plugins';}
+class WP_Error {public function __construct(public string $code,public string $message){}}
+function is_wp_error($v) {return $v instanceof WP_Error;}
+function get_file_data($file,$headers) {return ['version'=>'0.2.2'];}
+function download_url($url,$timeout) {$file=tempnam(sys_get_temp_dir(),'pftest');file_put_contents($file,$GLOBALS['zip_bytes']);return $file;}
+function wp_delete_file($file) {unlink($file);}
+function trailingslashit($path) {return rtrim($path,'/').'/';}
 function wp_remote_retrieve_response_code($v) {return $v['code']??0;}
 function wp_remote_retrieve_body($v) {return $v['body']??'';}
 
@@ -81,23 +88,61 @@ expect($deleted===[]&&Plugin::css($deleted)==='','explicit removal clears palett
 $options[Plugin::OPTION]=$original;
 
 $asset=GitHubUpdater::REPOSITORY.'/releases/download/v0.3.0/'.GitHubUpdater::ASSET;
-$release=['tag_name'=>'v0.3.0','draft'=>false,'prerelease'=>false,'assets'=>[['name'=>GitHubUpdater::ASSET,'browser_download_url'=>$asset,'state'=>'uploaded']]];
-expect(GitHubUpdater::parse_release($release)===['version'=>'0.3.0','package'=>$asset],'stable release parsed');
+$hash=str_repeat('a',64);
+$release=['tag_name'=>'v0.3.0','draft'=>false,'prerelease'=>false,'body'=>'Release notes','assets'=>[['name'=>GitHubUpdater::ASSET,'browser_download_url'=>$asset,'state'=>'uploaded','digest'=>'sha256:'.$hash]]];
+expect(GitHubUpdater::parse_release($release)===['version'=>'0.3.0','package'=>$asset,'url'=>GitHubUpdater::REPOSITORY.'/releases/tag/v0.3.0','hash'=>$hash,'notes'=>'Release notes'],'stable release with checksum parsed');
 $bad=$release;$bad['prerelease']=true;
 expect(GitHubUpdater::parse_release($bad)===null,'prerelease ignored');
 $bad=$release;$bad['assets'][0]['browser_download_url']='https://other.example/bad.zip';
 expect(GitHubUpdater::parse_release($bad)===null,'unexpected package host ignored');
 $bad=$release;$bad['assets']=[];
 expect(GitHubUpdater::parse_release($bad)===null,'missing release ZIP rejected');
-$response=['code'=>200,'body'=>json_encode($release)];
-$metadata=['UpdateURI'=>GitHubUpdater::REPOSITORY,'Version'=>'0.2.0'];
+$bad=$release;unset($bad['assets'][0]['digest']);
+expect(GitHubUpdater::parse_release($bad)===null,'missing checksum rejected');
+$bad=$release;unset($bad['draft']);
+expect(GitHubUpdater::parse_release($bad)===null,'missing release status rejected');
+$repo=['owner'=>['id'=>11556839],'full_name'=>GitHubUpdater::REPO,'private'=>false];
+$response=[GitHubUpdater::API=>['code'=>200,'body'=>json_encode($repo)],GitHubUpdater::API.'/releases/latest'=>['code'=>200,'body'=>json_encode($release)]];
+$metadata=['UpdateURI'=>GitHubUpdater::REPOSITORY,'Version'=>'0.2.2'];
 $file='boydspace-paletteforge/paletteforge.php';
 $update=GitHubUpdater::check(false,$metadata,$file);
 expect(($update['package']??null)===$asset&&($update['version']??null)==='0.3.0','native update metadata returned');
 expect(GitHubUpdater::check(false,$metadata,'other/plugin.php')===false,'unrelated plugin untouched');
+expect(count($calls)===2,'cached check does not repeat API requests');
 $metadata['Version']='0.3.0';
+expect((GitHubUpdater::check(false,$metadata,$file)['package']??null)==='','current release does not offer a download');
 expect((GitHubUpdater::check(false,$metadata,$file)['version']??null)==='0.3.0','current release metadata retained for native auto-update toggle');
 expect(!isset($update['autoupdate']),'auto-updates not forced');
-$cache=[];$response=['code'=>403,'body'=>'rate limited'];
-expect(GitHubUpdater::check(false,$metadata,$file)===false,'API failure does not offer an update');
+$plugins=GitHubUpdater::supported([$file=>$metadata,'other/plugin.php'=>[]]);
+expect(!empty($plugins[$file]['update-supported'])&&!isset($plugins['other/plugin.php']['update-supported']),'native support advertised only for PaletteForge');
+$cache=[GitHubUpdater::CACHE=>[],GitHubUpdater::OLD_CACHE=>[],'update_plugins'=>[]];
+$_GET['force-check']='1';$allowed=false;
+GitHubUpdater::force_check();
+expect(count($cache)===3,'unauthorized forced refresh ignored');
+$allowed=true;GitHubUpdater::force_check();
+expect($cache===[],'Check Again clears both PaletteForge caches and WordPress update cache');
+$metadata['Version']='0.2.2';
+expect((GitHubUpdater::check(false,$metadata,$file)['version']??null)==='0.3.0','forced refresh sees newest release immediately');
+$cache=[];$response=[];
+$fallback=GitHubUpdater::check(false,$metadata,$file);
+expect(($fallback['version']??null)==='0.2.2'&&($fallback['package']??null)==='','API failure offers no download but retains native opt-in');
+$cache=[];$repo['owner']['id']=999;
+$response=[GitHubUpdater::API=>['code'=>200,'body'=>json_encode($repo)],GitHubUpdater::API.'/releases/latest'=>['code'=>200,'body'=>json_encode($release)]];
+expect((GitHubUpdater::check(false,$metadata,$file)['package']??null)==='','wrong repository owner rejected');
+$repo['owner']['id']=11556839;
+$zip_bytes='test archive contents';
+$release['assets'][0]['digest']='sha256:'.hash('sha256',$zip_bytes);
+$response=[GitHubUpdater::API=>['code'=>200,'body'=>json_encode($repo)],GitHubUpdater::API.'/releases/latest'=>['code'=>200,'body'=>json_encode($release)]];
+$context=['plugin'=>$file,'action'=>'update'];
+$upgrader=(object)['skin'=>(object)['options'=>[]]];
+$download=GitHubUpdater::verify_download(false,$asset,$upgrader,$context);
+expect(is_string($download)&&is_file($download)&&($upgrader->skin->options['paletteforge_version']??null)==='0.3.0','verified download accepted');
+unlink($download);
+$zip_bytes='tampered';
+expect(GitHubUpdater::verify_download(false,$asset,$upgrader,$context) instanceof WP_Error,'checksum mismatch blocks update');
+expect(GitHubUpdater::verify_download(false,'https://example.org/bad.zip',$upgrader,$context) instanceof WP_Error,'incorrect download URL blocked');
+expect(GitHubUpdater::verify_download(false,$asset,$upgrader,['plugin'=>'unrelated/plugin.php'])===false,'unrelated downloads not intercepted');
+$wp_filesystem=new class {public function get_contents($path){return " * Version: 0.3.0\n";}};
+expect(GitHubUpdater::verify_source('/tmp/boydspace-paletteforge/','',$upgrader,$context)==='/tmp/boydspace-paletteforge/','verified package layout accepted');
+expect(GitHubUpdater::verify_source('/tmp/wrong-folder/','',$upgrader,$context) instanceof WP_Error,'incorrect package layout blocked');
 echo "All smoke tests passed.\n";

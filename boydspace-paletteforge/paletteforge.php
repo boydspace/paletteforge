@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PaletteForge for YOOtheme Pro
  * Description: Create reusable, named design palettes for native YOOtheme Pro builder components.
- * Version: 0.2.1
+ * Version: 0.2.2
  * Author: Andrew M. Boyd
  * Plugin URI: https://github.com/boydspace/paletteforge
  * Update URI: https://github.com/boydspace/paletteforge
@@ -248,8 +248,8 @@ final class Plugin {
 
     public static function assets($hook): void {
         if ($hook !== 'settings_page_'.self::PAGE) return;
-        wp_enqueue_style('paletteforge-admin', plugins_url('admin.css',__FILE__), [], '0.2.1');
-        wp_enqueue_script('paletteforge-admin', plugins_url('admin.js',__FILE__), [], '0.2.1',true);
+        wp_enqueue_style('paletteforge-admin', plugins_url('admin.css',__FILE__), [], '0.2.2');
+        wp_enqueue_script('paletteforge-admin', plugins_url('admin.js',__FILE__), [], '0.2.2',true);
     }
 
     public static function page(): void {

@@ -6,7 +6,7 @@ Reusable named design palettes for the native YOOtheme Pro page builder, by Andr
 
 Download `boydspace-paletteforge.zip` from the Releases page, upload through WordPress Plugins > Add New > Upload Plugin, activate, and open Settings > PaletteForge. Create a palette and reopen the YOOtheme Builder.
 
-**Version 0.2.1 is a staging preview.** PHP 8.1+, WordPress 6.2+, and YOOtheme Pro are required. Builder integration targets the supplied YOOtheme 5.0.59 source. Verify a published test page for cards, tiles, sections, buttons, overlays, text and alerts before deploying on a live site.
+**Version 0.2.2 is a staging preview.** PHP 8.1+, WordPress 6.2+, and YOOtheme Pro are required. Builder integration targets the supplied YOOtheme 5.0.59 source. Verify a published test page for cards, tiles, sections, buttons, overlays, text and alerts before deploying on a live site.
 
 If you installed the 0.1.x prototype, deactivate and remove its plugin files first. PaletteForge copies the prototype's palette registry on activation if its own registry does not yet exist; no legacy options are deleted. Existing custom style identifiers remain unchanged until you choose to rename them. If the old JP YOOtheme Tertiary plugin is enabled, it continues to control its three style identifiers until deactivated. Import legacy palettes first, and test the migration, including custom CSS and light/inverse mode, on staging. Non-hex colors and arbitrary custom CSS are not automatically imported.
 
@@ -18,7 +18,7 @@ Choose **Delete** from the saved styles list or editor. Confirm the deletion and
 
 ## Updates
 
-PaletteForge checks the public GitHub repository's latest stable release through the native WordPress update API. Releases must use a `vMAJOR.MINOR.PATCH` tag and contain the explicitly named `boydspace-paletteforge.zip` asset. The plugin validates the expected repository download URL, ignores drafts and prereleases, uses HTTPS and caches successful checks for one hour. It does not require a GitHub token or enable automatic installs by itself. Use each site's WordPress auto-updates setting if desired, preferably after staging verification. Production sites should not yet enable automatic updates for this preview.
+PaletteForge checks the public GitHub repository's latest stable release through the native WordPress update API. Releases must use a `vMAJOR.MINOR.PATCH` tag and contain the explicitly named `boydspace-paletteforge.zip` asset. The updater follows the Serviam verified-release flow: it verifies the public repository owner, release asset URL and SHA-256 digest, ignores drafts and prereleases, uses HTTPS, and checks the downloaded ZIP checksum and extracted plugin folder/version. Successful checks are cached for one hour. Clicking Dashboard > Updates > Check Again clears both the PaletteForge release cache and WordPress's plugin update cache. It does not require a GitHub token or enable automatic installs by itself. Use each site's WordPress auto-updates setting if desired, preferably after staging verification. Production sites should not yet enable automatic updates for this preview. Upgrading from v0.2.0 or v0.2.1 may require a one-time manual ZIP installation if the older updater's cache is stale.
 
 ## Develop and release
 

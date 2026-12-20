@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 — staging preview
+- Use the Serviam-style native update flow, including forced refresh, update support between releases, plugin information, repository verification and ZIP checksum/layout validation.
+- Add update regression tests for forced checks and failures.
+
 ## 0.2.1 — staging preview
 - Editable unique identifiers, with validation and backward-compatible CSS aliases.
 - Delete actions in the saved styles list and editor, with explicit confirmation and optional compatible replacement.
